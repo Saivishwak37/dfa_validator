@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DFA Validator Suite</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0b10;--bg2:#111218;--bg3:#181920;--card:#14151f;--border:rgba(255,255,255,0.08);--border-bright:rgba(255,255,255,0.18);--text:#e8eaf0;--muted:#7a7d8e;--accent:#4f6ef7;--green:#22d3a4;--red:#f7567c;--amber:#f7a84f;--cyan:#3dd5f3;--purple:#a78bfa;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;overflow-x:hidden}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(79,110,247,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(79,110,247,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+  .container{max-width:1300px;margin:0 auto;padding:24px;position:relative;z-index:1}
+  .header{text-align:center;padding:36px 0 24px}
+  .header-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(79,110,247,0.12);border:1px solid rgba(79,110,247,0.3);border-radius:100px;padding:6px 16px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--accent);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:20px}
+  .header-badge::before{content:'●';animation:blink 2s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+  h1{font-size:clamp(26px,4vw,48px);font-weight:700;letter-spacing:-0.03em;background:linear-gradient(135deg,#e8eaf0 0%,#4f6ef7 50%,#22d3a4 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:10px}
+  .header p{color:var(--muted);font-size:14px;max-width:520px;margin:0 auto;line-height:1.6}
+
+  .mode-tabs{display:flex;gap:10px;margin-bottom:22px;justify-content:center;flex-wrap:wrap}
+  .mode-tab{padding:10px 24px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--muted);transition:all 0.18s;font-family:'Space Grotesk',sans-serif;display:flex;align-items:center;gap:8px}
+  .mode-tab.active{background:rgba(79,110,247,0.15);border-color:rgba(79,110,247,0.5);color:var(--accent)}
+  .mode-tab:hover:not(.active){border-color:var(--border-bright);color:var(--text)}
+  .mode-tab-icon{font-size:16px}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;transition:border-color 0.2s;margin-bottom:20px}
+  .card:hover{border-color:var(--border-bright)}
+  .card-title{font-size:11px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card-title::before{content:'';display:block;width:3px;height:14px;background:var(--accent);border-radius:2px}
+
+  .rule-list-grid{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+  .rule-item{display:flex;align-items:center;gap:10px;background:var(--bg3);border:1px solid var(--border);border-radius:11px;padding:11px 14px;cursor:pointer;transition:all 0.15s;user-select:none}
+  .rule-item:hover{border-color:var(--border-bright)}
+  .rule-item.active{border-color:rgba(79,110,247,0.5);background:rgba(79,110,247,0.08)}
+  .rule-chk{width:19px;height:19px;border-radius:5px;border:1.5px solid var(--border-bright);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:all 0.15s}
+  .rule-item.active .rule-chk{background:var(--accent);border-color:var(--accent);color:white}
+  .rule-meta{flex:1}
+  .rule-name{font-size:13px;font-weight:600;color:var(--text)}
+  .rule-desc{font-size:11px;color:var(--muted);margin-top:1px;font-family:'JetBrains Mono',monospace}
+  .rule-tag{font-size:10px;font-family:'JetBrains Mono',monospace;padding:2px 7px;border-radius:4px;background:rgba(79,110,247,0.1);color:var(--accent);border:1px solid rgba(79,110,247,0.25);white-space:nowrap}
+  .custom-rule-tag{font-size:10px;font-family:'JetBrains Mono',monospace;padding:2px 7px;border-radius:4px;background:rgba(139,92,246,0.12);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);white-space:nowrap}
+  .remove-rule{background:none;border:none;cursor:pointer;color:var(--muted);font-size:17px;padding:0 3px;line-height:1;transition:color 0.15s}
+  .remove-rule:hover{color:var(--red)}
+  .min-len-input{background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:3px 7px;width:50px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);outline:none;text-align:center}
+  .min-len-input:focus{border-color:var(--accent)}
+  .add-custom-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:11px 13px;background:var(--bg3);border:1px dashed var(--border-bright);border-radius:11px}
+  .add-custom-row input[type=number]{width:52px;background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:7px 5px;font-size:13px;font-family:'JetBrains Mono',monospace;color:var(--accent);outline:none;text-align:center}
+  .add-custom-row input[type=number]:focus{border-color:var(--accent)}
+  .add-custom-row select{background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:7px 9px;font-size:12px;color:var(--text);outline:none;cursor:pointer;font-family:'Space Grotesk',sans-serif}
+  .add-custom-label{font-size:12px;color:var(--muted);white-space:nowrap}
+  .btn-add-rule{padding:7px 16px;font-size:13px;font-weight:600;background:var(--accent);color:white;border:none;border-radius:8px;cursor:pointer;white-space:nowrap;transition:all 0.15s}
+  .btn-add-rule:hover{background:#3d5ce0;box-shadow:0 4px 14px rgba(79,110,247,0.35)}
+  .btn-add-rule:active{transform:scale(0.97)}
+
+  .pw-row{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+  .pw-input-wrap{position:relative;flex:1}
+  .pw-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:11px;padding:12px 46px 12px 16px;font-size:15px;font-family:'JetBrains Mono',monospace;color:var(--text);outline:none;transition:border-color 0.2s,box-shadow 0.2s;letter-spacing:0.04em}
+  .pw-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,110,247,0.15)}
+  .pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:17px;line-height:1;padding:4px;transition:color 0.2s}
+  .pw-toggle:hover{color:var(--text)}
+  .btn-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;border-radius:9px;font-size:13px;font-family:'Space Grotesk',sans-serif;font-weight:600;letter-spacing:0.02em;cursor:pointer;border:none;transition:all 0.18s}
+  .btn:active{transform:scale(0.97)}
+  .btn-primary{background:var(--accent);color:white}
+  .btn-primary:hover{background:#3d5ce0;box-shadow:0 4px 18px rgba(79,110,247,0.4)}
+  .btn-secondary{background:rgba(79,110,247,0.12);color:var(--accent);border:1px solid rgba(79,110,247,0.3)}
+  .btn-secondary:hover{background:rgba(79,110,247,0.2)}
+  .btn-ghost{background:var(--bg3);color:var(--muted);border:1px solid var(--border)}
+  .btn-ghost:hover{color:var(--text);border-color:var(--border-bright)}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;transform:none!important}
+  .controls-footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .speed-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+  .speed-row input[type=range]{width:130px;accent-color:var(--accent)}
+  .step-indicator{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);padding:6px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;white-space:nowrap}
+  .view-toggle{display:inline-flex;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:3px;gap:2px;margin-left:auto}
+  .view-toggle button{padding:5px 13px;border:none;background:none;border-radius:5px;font-size:12px;font-family:'Space Grotesk',sans-serif;color:var(--muted);cursor:pointer;transition:all 0.15s}
+  .view-toggle button.active{background:var(--accent);color:white}
+
+  .dfa-grid{display:grid;gap:18px;margin-bottom:20px}
+  .dfa-grid.cols-1{grid-template-columns:1fr}
+  .dfa-grid.cols-2{grid-template-columns:1fr 1fr}
+  .dfa-grid.cols-3{grid-template-columns:1fr 1fr 1fr}
+  .dfa-grid.cols-phone{grid-template-columns:1fr 1fr}
+  .dfa-grid.cols-email{grid-template-columns:1fr 1fr}
+
+  .dfa-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .dfa-name{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:rgba(79,110,247,0.1);padding:3px 9px;border-radius:5px;border:1px solid rgba(79,110,247,0.25)}
+  .dfa-status{font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:2px 9px;border-radius:5px}
+  .dfa-status.accept{background:rgba(34,211,164,0.15);color:var(--green);border:1px solid rgba(34,211,164,0.3)}
+  .dfa-status.reject{background:rgba(247,86,124,0.15);color:var(--red);border:1px solid rgba(247,86,124,0.3)}
+  .dfa-status.pending{background:rgba(122,125,142,0.12);color:var(--muted);border:1px solid rgba(122,125,142,0.2)}
+
+  .dfa-svg-wrap{background:var(--bg2);border-radius:9px;border:1px solid var(--border);overflow:hidden}
+  .dfa-svg-wrap svg{display:block;width:100%;height:100%}
+
+  .trans-table-wrap{overflow-x:auto}
+  .trans-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'JetBrains Mono',monospace}
+  .trans-table th{background:var(--bg3);color:var(--muted);padding:8px 12px;text-align:left;font-size:10px;letter-spacing:0.06em;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap}
+  .trans-table td{padding:7px 12px;border-bottom:1px solid rgba(255,255,255,0.04);white-space:nowrap}
+  .trans-table tr:last-child td{border-bottom:none}
+  .trans-table tr.current-row td{background:rgba(79,110,247,0.1)}
+  .state-cell{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px}
+  .state-cell.active{background:rgba(79,110,247,0.25);color:var(--accent)}
+  .state-cell.accept{background:rgba(34,211,164,0.2);color:var(--green)}
+  .state-cell.plain{color:var(--muted)}
+
+  .char-progress{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px;min-height:30px}
+  .char-pill{font-family:'JetBrains Mono',monospace;font-size:12px;padding:4px 8px;border-radius:5px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);transition:all 0.18s}
+  .char-pill.done{background:rgba(79,110,247,0.15);border-color:rgba(79,110,247,0.4);color:var(--accent)}
+  .char-pill.current{background:var(--accent);border-color:var(--accent);color:white;transform:scale(1.1);box-shadow:0 0 10px rgba(79,110,247,0.5)}
+
+  .sim-table-wrap{overflow-x:auto;max-height:260px;overflow-y:auto}
+  .sim-table{width:100%;border-collapse:collapse;font-size:12px}
+  .sim-table th{background:var(--bg3);padding:8px 14px;text-align:left;font-size:10px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+  .sim-table td{padding:8px 14px;border-bottom:1px solid rgba(255,255,255,0.04);font-family:'JetBrains Mono',monospace;font-size:11px;white-space:nowrap}
+  .sim-table tr.step-active td{background:rgba(79,110,247,0.1)}
+  .sim-table tr:last-child td{border-bottom:none}
+  .char-cell{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background:rgba(79,110,247,0.15);border:1px solid rgba(79,110,247,0.35);border-radius:5px;color:var(--accent);font-weight:600;font-size:12px}
+  .char-cell.special{background:rgba(247,168,79,0.15);border-color:rgba(247,168,79,0.35);color:var(--amber)}
+  .char-cell.upper{background:rgba(61,213,243,0.12);border-color:rgba(61,213,243,0.3);color:var(--cyan)}
+  .char-cell.digit{background:rgba(34,211,164,0.12);border-color:rgba(34,211,164,0.3);color:var(--green)}
+
+  .result-panel{border-radius:14px;padding:22px;margin-bottom:20px;border:1px solid;display:none;animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1)}
+  @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .result-panel.valid{background:rgba(34,211,164,0.08);border-color:rgba(34,211,164,0.3)}
+  .result-panel.invalid{background:rgba(247,86,124,0.08);border-color:rgba(247,86,124,0.3)}
+  .result-icon{font-size:36px;margin-bottom:10px}
+  .result-title{font-size:20px;font-weight:700;margin-bottom:8px}
+  .result-panel.valid .result-title{color:var(--green)}
+  .result-panel.invalid .result-title{color:var(--red)}
+  .result-reason{font-size:13px;color:var(--muted);line-height:1.7}
+  .result-reason li{list-style:none;padding:3px 0;display:flex;align-items:center;gap:8px}
+  .result-reason li.fail::before{content:'✗';color:var(--red);font-size:13px}
+  .result-reason li.pass::before{content:'✓';color:var(--green);font-size:13px}
+
+  .re-row{display:flex;align-items:flex-start;gap:10px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:9px}
+  .re-dfa-label{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:rgba(79,110,247,0.1);border:1px solid rgba(79,110,247,0.2);padding:2px 8px;border-radius:4px;white-space:nowrap;margin-top:1px}
+  .re-expr{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--cyan);flex:1;word-break:break-all;line-height:1.6}
+  .re-desc{font-size:11px;color:var(--muted);margin-top:3px}
+  .re-combined-box{font-family:'JetBrains Mono',monospace;font-size:13px;color:#22d3a4;background:var(--bg3);border:1px solid rgba(34,211,164,0.25);border-radius:9px;padding:12px 16px;word-break:break-all;line-height:1.8}
+  .re-match-ok{font-size:13px;color:var(--green);background:rgba(34,211,164,0.08);border:1px solid rgba(34,211,164,0.25);border-radius:7px;padding:7px 14px;font-family:'JetBrains Mono',monospace}
+  .re-match-fail{font-size:13px;color:var(--red);background:rgba(247,86,124,0.08);border:1px solid rgba(247,86,124,0.25);border-radius:7px;padding:7px 14px;font-family:'JetBrains Mono',monospace}
+  .samples-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
+  .samples-label{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;white-space:nowrap;margin-right:2px}
+  .sample-chip{font-family:'JetBrains Mono',monospace;font-size:11px;padding:4px 11px;border-radius:20px;cursor:pointer;background:var(--bg3);border:1px solid var(--border);color:var(--muted);transition:all 0.15s;white-space:nowrap}
+  .sample-chip:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,110,247,0.08)}
+  .sample-chip:active{transform:scale(0.96)}
+  .no-dfa-msg{text-align:center;padding:40px 24px;color:var(--muted);font-size:14px}
+  .prop-tag{display:inline-block;background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);color:#a78bfa;font-size:10px;font-family:'JetBrains Mono',monospace;padding:2px 9px;border-radius:5px;margin-right:5px;margin-bottom:5px}
+  .formula{font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 14px;font-size:11px;color:var(--cyan);margin:8px 0;line-height:1.8}
+  .theory-card{margin-bottom:14px}
+  .theory-card h3{font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+  .theory-card p,.theory-card li{font-size:12px;color:var(--muted);line-height:1.7}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:3px}
+
+  .dfa-card-full{grid-column:1/-1}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-badge">Theory of Computation · DFA Simulator</div>
+    <h1>DFA Validator Suite</h1>
+    <p>Simulate Deterministic Finite Automata validating passwords and email addresses in parallel</p>
+  </div>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tab-password" onclick="setMode('password')">
+      <span class="mode-tab-icon">🔐</span> Password
+    </button>
+    <button class="mode-tab" id="tab-email" onclick="setMode('email')">
+      <span class="mode-tab-icon">✉️</span> Email Address
+    </button>
+  </div>
+
+  <div class="card" id="ruleBuilderCard">
+    <div class="card-title">Validation Rules — DFA Selection</div>
+    <div class="rule-list-grid" id="ruleList"></div>
+    <div class="add-custom-row">
+      <span class="add-custom-label">+ Custom:</span>
+      <select id="customType" onchange="updateCustomTypeUI()">
+        <option value="mincount">Min count of type</option>
+        <option value="startswith">Must start with</option>
+        <option value="endswith">Must end with</option>
+        <option value="maxlen">Max length</option>
+      </select>
+      <select id="customCharType">
+        <option value="digit">Digit (0-9)</option>
+        <option value="upper">Uppercase (A-Z)</option>
+        <option value="lower">Lowercase (a-z)</option>
+        <option value="special">Special char</option>
+      </select>
+      <input type="number" id="customCount" value="2" min="1" max="20"/>
+      <button class="btn-add-rule" onclick="addCustomRule()">Add Rule</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" id="inputCardTitle">Password &amp; Controls</div>
+    <div class="pw-row">
+      <div class="pw-input-wrap">
+        <input type="password" id="pwInput" class="pw-input" placeholder="Enter password to validate..." autocomplete="off" spellcheck="false">
+        <button class="pw-toggle" id="pwToggle" title="Show/hide">👁</button>
+      </div>
+    </div>
+    <div class="samples-row" id="samplesRow">
+      <span class="samples-label">Try:</span>
+      <button class="sample-chip" onclick="setSample('abc')">abc</button>
+      <button class="sample-chip" onclick="setSample('password')">password</button>
+      <button class="sample-chip" onclick="setSample('Password1')">Password1</button>
+      <button class="sample-chip" onclick="setSample('P@ssw0rd!')">P@ssw0rd!</button>
+      <button class="sample-chip" onclick="setSample('Tr0ub4dor&3')">Tr0ub4dor&3</button>
+      <button class="sample-chip" onclick="setSample('Hello123!')">Hello123!</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startSimulation()">▶ Start</button>
+      <button class="btn btn-secondary" id="stepBtn" onclick="stepForward()" disabled>⏭ Step</button>
+      <button class="btn btn-ghost" onclick="resetSimulation()">↺ Reset</button>
+    </div>
+    <div class="controls-footer">
+      <div class="speed-row">
+        <span>Speed:</span>
+        <input type="range" id="speedSlider" min="1" max="10" value="5" oninput="document.getElementById('speedLabel').textContent=this.value+'x'">
+        <span id="speedLabel">5x</span>
+      </div>
+      <span class="step-indicator" id="stepIndicator">Step 0 / 0</span>
+      <div class="view-toggle">
+        <button id="viewGraph" class="active" onclick="setView('graph')">Graph</button>
+        <button id="viewTable" onclick="setView('table')">Table</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="charProgress" class="char-progress"></div>
+  <div id="dfaGrid" class="dfa-grid cols-2"></div>
+
+  <div class="card" id="rePanel" style="display:none;margin-bottom:20px">
+    <div class="card-title">Regular Expressions</div>
+    <div id="reIndividual" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px"></div>
+    <div style="border-top:1px solid var(--border);padding-top:14px">
+      <div style="font-size:11px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:10px">Combined RE (Intersection of all active DFAs)</div>
+      <div id="reCombined" class="re-combined-box"></div>
+      <div id="reMatchResult" style="margin-top:10px;display:none"></div>
+    </div>
+  </div>
+
+  <div id="resultPanel" class="result-panel">
+    <div class="result-icon" id="resultIcon"></div>
+    <div class="result-title" id="resultTitle"></div>
+    <ul class="result-reason" id="resultReasons"></ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="margin-bottom:12px">Simulation Trace</div>
+    <div class="sim-table-wrap">
+      <table class="sim-table">
+        <thead id="simTableHead"></thead>
+        <tbody id="simTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Theoretical Foundation</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;">
+      <div>
+        <div class="theory-card">
+          <h3>🔵 Regular Languages &amp; DFAs</h3>
+          <p>Each constraint is a <strong>regular language</strong> recognized by a DFA — a 5-tuple M = (Q, Σ, δ, q₀, F).</p>
+          <div class="formula">Q = states &nbsp; Σ = alphabet<br>δ: Q × Σ → Q &nbsp; q₀ = start &nbsp; F = accepting</div>
+        </div>
+        <div class="theory-card">
+          <h3>🟢 Closure Under Intersection</h3>
+          <p>Final validation = intersection of all DFA languages:</p>
+          <div class="formula">L = L(M₁) ∩ L(M₂) ∩ … ∩ L(Mₙ)</div>
+        </div>
+      </div>
+      <div>
+        <div class="theory-card">
+          <h3>📧 Email DFAs</h3>
+          <span class="prop-tag">Format Structure</span><span class="prop-tag">@ Symbol</span><span class="prop-tag">Dot Rules</span><span class="prop-tag">Valid Chars</span>
+          <p style="margin-top:8px">Email is decomposed into 3 DFAs: structure (<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bdd1d2dedcd1fdd9d2d0dcd4d393c9d1d9">[email&#160;protected]</a>), single-@ check, and consecutive-dot check. Each runs independently and acceptance is intersected for the final result.</p>
+        </div>
+        <div class="theory-card">
+          <h3>⚡ Why Modular?</h3>
+          <p>Product construction on all constraints causes <strong>state explosion</strong>. Running DFAs independently and intersecting acceptance is clean and efficient.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+const SPECIAL_CHARS = '!@#$%^&*()_+-=[]{}|;\':",.<>?/`~\\';
+let currentMode = 'password';
+
+const builtins = [
+  {
+    id:'len', name:'Minimum Length', desc:'DFA 1 · length automaton',
+    active:true, builtin:true,
+    renderConfig(){
+      return `<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">Min:
+        <input class="min-len-input" type="number" id="len-n" value="8" min="1" max="32"
+          onclick="event.stopPropagation()" oninput="refreshDefaultDFAs()"></div>`;
+    },
+    buildDFA(){
+      const n = parseInt(document.getElementById('len-n').value)||8;
+      const states = Array.from({length:n+1},(_,i)=>`q${i}`);
+      return {
+        id:'len', name:'Length DFA', label:`Min Length (≥${n})`, color:'#4f6ef7',
+        states, initial:'q0', accepting:[`q${n}`], minLen:n,
+        transitions: states.flatMap((s,i)=>i<n?[{from:s,label:'Σ',to:`q${i+1}`}]:[{from:s,label:'Σ',to:s}]),
+        currentState:'q0',
+        transition(st,ch){ const i=parseInt(st.slice(1)); return i<this.minLen?`q${i+1}`:`q${this.minLen}`; }
+      };
+    }
+  },
+  {
+    id:'upper', name:'Uppercase Letter', desc:'DFA 2 · A–Z recognizer',
+    active:true, builtin:true, renderConfig:()=>'',
+    buildDFA:()=>({
+      id:'upper', name:'Uppercase DFA', label:'Uppercase Letter', color:'#3dd5f3',
+      states:['q0','q1'], initial:'q0', accepting:['q1'],
+      transitions:[{from:'q0',label:'A–Z',to:'q1'},{from:'q0',label:'other',to:'q0'},{from:'q1',label:'Σ',to:'q1'}],
+      currentState:'q0',
+      transition(st,ch){ if(st==='q0'&&ch>='A'&&ch<='Z')return'q1'; if(st==='q1')return'q1'; return'q0'; }
+    })
+  },
+  {
+    id:'digit', name:'Digit Required', desc:'DFA 3 · 0–9 recognizer',
+    active:true, builtin:true, renderConfig:()=>'',
+    buildDFA:()=>({
+      id:'digit', name:'Digit DFA', label:'Contains Digit', color:'#22d3a4',
+      states:['q0','q1'], initial:'q0', accepting:['q1'],
+      transitions:[{from:'q0',label:'0–9',to:'q1'},{from:'q0',label:'other',to:'q0'},{from:'q1',label:'Σ',to:'q1'}],
+      currentState:'q0',
+      transition(st,ch){ if(st==='q0'&&ch>='0'&&ch<='9')return'q1'; if(st==='q1')return'q1'; return'q0'; }
+    })
+  },
+  {
+    id:'special', name:'Special Character', desc:'DFA 4 · !@#$… recognizer',
+    active:true, builtin:true, renderConfig:()=>'',
+    buildDFA:()=>({
+      id:'special', name:'Special Char DFA', label:'Special Character', color:'#f7a84f',
+      states:['q0','q1'], initial:'q0', accepting:['q1'],
+      transitions:[{from:'q0',label:'!@#…',to:'q1'},{from:'q0',label:'other',to:'q0'},{from:'q1',label:'Σ',to:'q1'}],
+      currentState:'q0',
+      transition(st,ch){ if(st==='q0'&&SPECIAL_CHARS.includes(ch))return'q1'; if(st==='q1')return'q1'; return'q0'; }
+    })
+  }
+];
+
+let allRules = [...builtins];
+let customIdCounter = 0;
+
+function charLabel(ct){ return ct==='digit'?'0–9':ct==='upper'?'A–Z':ct==='lower'?'a–z':'!@#…'; }
+function charPredicate(ct,ch){
+  if(ct==='digit') return ch>='0'&&ch<='9';
+  if(ct==='upper') return ch>='A'&&ch<='Z';
+  if(ct==='lower') return ch>='a'&&ch<='z';
+  if(ct==='special') return SPECIAL_CHARS.includes(ch);
+  return false;
+}
+function colorFor(ct){ return ct==='digit'?'#22d3a4':ct==='upper'?'#3dd5f3':ct==='lower'?'#8b5cf6':'#f7a84f'; }
+
+function buildMinCountRule(id,name,charType,n){
+  const states=Array.from({length:n+1},(_,i)=>`q${i}`);
+  return { id, name, desc:`Custom · ≥${n} ${charType}(s)`, active:true, builtin:false, renderConfig:()=>'',
+    buildDFA:()=>({
+      id, name:`Min-${n} ${charType} DFA`, label:`≥${n} ${charType}`, color:colorFor(charType),
+      states, initial:'q0', accepting:[`q${n}`],
+      transitions:states.flatMap((s,i)=>i<n?[{from:s,label:charLabel(charType),to:`q${i+1}`},{from:s,label:'other',to:s}]:[{from:s,label:'Σ',to:s}]),
+      currentState:'q0', minCount:n, ct:charType,
+      transition(st,ch){
+        const i=parseInt(st.slice(1));
+        if(i<this.minCount&&charPredicate(this.ct,ch))return`q${i+1}`;
+        if(i>=this.minCount)return`q${this.minCount}`;
+        return st;
+      }
+    })
+  };
+}
+function buildStartsWithRule(id,name,charType){
+  return { id, name, desc:`Custom · must start with ${charType}`, active:true, builtin:false, renderConfig:()=>'',
+    buildDFA:()=>({
+      id, name:`Starts-with ${charType} DFA`, label:`Starts with ${charType}`, color:colorFor(charType),
+      states:['q0','q1','q2'], initial:'q0', accepting:['q1'],
+      transitions:[{from:'q0',label:charLabel(charType),to:'q1'},{from:'q0',label:'other',to:'q2'},{from:'q1',label:'Σ',to:'q1'},{from:'q2',label:'Σ',to:'q2'}],
+      currentState:'q0', ct:charType,
+      transition(st,ch){ if(st==='q0')return charPredicate(this.ct,ch)?'q1':'q2'; return st; }
+    })
+  };
+}
+function buildEndsWithRule(id,name,charType){
+  return { id, name, desc:`Custom · must end with ${charType}`, active:true, builtin:false, renderConfig:()=>'',
+    buildDFA:()=>({
+      id, name:`Ends-with ${charType} DFA`, label:`Ends with ${charType}`, color:'#f7a84f',
+      states:['q0','q1'], initial:'q0', accepting:['q1'],
+      transitions:[{from:'q0',label:charLabel(charType),to:'q1'},{from:'q0',label:'other',to:'q0'},{from:'q1',label:charLabel(charType),to:'q1'},{from:'q1',label:'other',to:'q0'}],
+      currentState:'q0', ct:charType,
+      transition(st,ch){ return charPredicate(this.ct,ch)?'q1':'q0'; }
+    })
+  };
+}
+function buildMaxLenRule(id,name,maxN){
+  const states=[...Array.from({length:maxN+1},(_,i)=>`q${i}`),'qr'];
+  return { id, name, desc:`Custom · max length ≤${maxN}`, active:true, builtin:false, renderConfig:()=>'',
+    buildDFA:()=>({
+      id, name:'Max Length DFA', label:`Max Length (≤${maxN})`, color:'#a78bfa',
+      states, initial:'q0', accepting:Array.from({length:maxN+1},(_,i)=>`q${i}`),
+      transitions:[...Array.from({length:maxN},(_,i)=>({from:`q${i}`,label:'Σ',to:`q${i+1}`})),{from:`q${maxN}`,label:'Σ',to:'qr'},{from:'qr',label:'Σ',to:'qr'}],
+      currentState:'q0', maxLen:maxN,
+      transition(st,ch){ if(st==='qr')return'qr'; const i=parseInt(st.slice(1)); return i<this.maxLen?`q${i+1}`:'qr'; }
+    })
+  };
+}
+
+// ── EMAIL DFAs ────────────────────────────────────────────────
+function buildEmailDFAs() {
+  const LOCAL_OK = ch => /[a-zA-Z0-9._%+\-]/.test(ch);
+  const DOMAIN_OK = ch => /[a-zA-Z0-9\-]/.test(ch);
+  const ALPHA = ch => /[a-zA-Z]/.test(ch);
+
+  function makeEmailStructDFA() {
+    const states = ['s0','sL','sAT','sD','sDot','sT1','sT2','dead'];
+    return {
+      id:'email_struct', name:'Structure DFA', label:'Format Structure', color:'#4f6ef7',
+      states, initial:'s0', accepting:['sT2'],
+      transitions:[
+        {from:'s0',label:'local char',to:'sL'},{from:'s0',label:'other',to:'dead'},
+        {from:'sL',label:'local char',to:'sL'},{from:'sL',label:'@',to:'sAT'},{from:'sL',label:'other',to:'dead'},
+        {from:'sAT',label:'domain char',to:'sD'},{from:'sAT',label:'other',to:'dead'},
+        {from:'sD',label:'domain char',to:'sD'},{from:'sD',label:'.',to:'sDot'},{from:'sD',label:'other',to:'dead'},
+        {from:'sDot',label:'alpha',to:'sT1'},{from:'sDot',label:'other',to:'dead'},
+        {from:'sT1',label:'alpha',to:'sT2'},{from:'sT1',label:'.',to:'sDot'},{from:'sT1',label:'other',to:'dead'},
+        {from:'sT2',label:'alpha',to:'sT2'},{from:'sT2',label:'.',to:'sDot'},{from:'sT2',label:'other',to:'dead'},
+        {from:'dead',label:'Σ',to:'dead'}
+      ],
+      currentState:'s0',
+      transition(st,ch){
+        if(st==='dead')return'dead';
+        if(st==='s0')return LOCAL_OK(ch)?'sL':'dead';
+        if(st==='sL'){if(LOCAL_OK(ch))return'sL';if(ch==='@')return'sAT';return'dead';}
+        if(st==='sAT')return DOMAIN_OK(ch)?'sD':'dead';
+        if(st==='sD'){if(DOMAIN_OK(ch))return'sD';if(ch==='.')return'sDot';return'dead';}
+        if(st==='sDot')return ALPHA(ch)?'sT1':'dead';
+        if(st==='sT1'){if(ALPHA(ch))return'sT2';if(ch==='.')return'sDot';return'dead';}
+        if(st==='sT2'){if(ALPHA(ch))return'sT2';if(ch==='.')return'sDot';return'dead';}
+        return'dead';
+      }
+    };
+  }
+
+  function makeEmailAtDFA() {
+    return {
+      id:'email_at', name:'@ Symbol DFA', label:'Single @ Present', color:'#22d3a4',
+      states:['q0','q1','dead'], initial:'q0', accepting:['q1'],
+      transitions:[
+        {from:'q0',label:'non-@',to:'q0'},{from:'q0',label:'@',to:'q1'},
+        {from:'q1',label:'non-@',to:'q1'},{from:'q1',label:'@',to:'dead'},
+        {from:'dead',label:'Σ',to:'dead'}
+      ],
+      currentState:'q0',
+      transition(st,ch){
+        if(st==='dead')return'dead';
+        if(ch==='@')return st==='q0'?'q1':'dead';
+        return st;
+      }
+    };
+  }
+
+  function makeEmailDotsDFA() {
+    return {
+      id:'email_dots', name:'No Consecutive Dots DFA', label:'No Consecutive Dots', color:'#a78bfa',
+      states:['q0','qC','qD','dead'], initial:'q0', accepting:['qC'],
+      transitions:[
+        {from:'q0',label:'non-dot',to:'qC'},{from:'q0',label:'.',to:'dead'},
+        {from:'qC',label:'non-dot',to:'qC'},{from:'qC',label:'.',to:'qD'},
+        {from:'qD',label:'non-dot',to:'qC'},{from:'qD',label:'.',to:'dead'},
+        {from:'dead',label:'Σ',to:'dead'}
+      ],
+      currentState:'q0',
+      transition(st,ch){
+        if(st==='dead')return'dead';
+        if(st==='q0')return ch==='.'?'dead':'qC';
+        if(st==='qC')return ch==='.'?'qD':'qC';
+        if(st==='qD')return ch==='.'?'dead':'qC';
+        return'dead';
+      }
+    };
+  }
+  return [makeEmailStructDFA(), makeEmailAtDFA(), makeEmailDotsDFA()];
+}
+
+const MODE_CONFIGS = {
+  password:{
+    title:'Password &amp; Controls',
+    placeholder:'Enter password to validate...',
+    inputType:'password',
+    showToggle:true,
+    samples:['abc','password','Password1','P@ssw0rd!','Tr0ub4dor&3','Hello123!','ALLCAPS1!','11Hello!!World']
+  },
+  email:{
+    title:'Email Address &amp; Controls',
+    placeholder:'e.g. user@example.com',
+    inputType:'text',
+    showToggle:false,
+    samples:['user@example.com','john.doe@company.org','bad@domain','noatsign.com','@nodomain.com','user@sub.domain.co','test..dots@site.com']
+  }
+};
+
+function renderRuleList(){
+  document.getElementById('ruleList').innerHTML = allRules.map(r=>`
+    <div class="rule-item ${r.active?'active':''}" onclick="toggleRule('${r.id}')">
+      <div class="rule-chk">${r.active?'✓':''}</div>
+      <div class="rule-meta">
+        <div class="rule-name">${esc(r.name)}</div>
+        <div class="rule-desc">${esc(r.desc)}</div>
+      </div>
+      ${r.builtin
+        ? `<span class="rule-tag">Built-in</span>`
+        : `<span class="custom-rule-tag">Custom</span>
+           <button class="remove-rule" onclick="event.stopPropagation();removeRule('${r.id}')">×</button>`}
+      ${r.renderConfig ? r.renderConfig() : ''}
+    </div>`).join('');
+}
+function toggleRule(id){ const r=allRules.find(x=>x.id===id); if(r){r.active=!r.active;renderRuleList();refreshDefaultDFAs();} }
+function removeRule(id){ allRules=allRules.filter(x=>x.id!==id); renderRuleList();refreshDefaultDFAs(); }
+function updateCustomTypeUI(){
+  const t=document.getElementById('customType').value;
+  document.getElementById('customCharType').style.display=['mincount','startswith','endswith'].includes(t)?'':'none';
+  document.getElementById('customCount').style.display=['mincount','maxlen'].includes(t)?'':'none';
+}
+function addCustomRule(){
+  const type=document.getElementById('customType').value;
+  const charType=document.getElementById('customCharType').value;
+  const count=parseInt(document.getElementById('customCount').value)||2;
+  const id='custom_'+(++customIdCounter);
+  const cL={'digit':'Digit','upper':'Uppercase','lower':'Lowercase','special':'Special Char'};
+  const tL={'mincount':`Min ${count} ${cL[charType]}`,'startswith':`Starts with ${cL[charType]}`,'endswith':`Ends with ${cL[charType]}`,'maxlen':`Max Length ${count}`};
+  const name=tL[type]||'Custom Rule';
+  let rule;
+  if(type==='mincount') rule=buildMinCountRule(id,name,charType,count);
+  else if(type==='startswith') rule=buildStartsWithRule(id,name,charType);
+  else if(type==='endswith') rule=buildEndsWithRule(id,name,charType);
+  else if(type==='maxlen') rule=buildMaxLenRule(id,name,count);
+  if(rule){allRules.push(rule);renderRuleList();refreshDefaultDFAs();}
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  ['password','email'].forEach(m=>{
+    document.getElementById(`tab-${m}`).classList.toggle('active', m===mode);
+  });
+  document.getElementById('ruleBuilderCard').style.display = mode==='password'?'block':'none';
+  const cfg = MODE_CONFIGS[mode];
+  document.getElementById('inputCardTitle').innerHTML = cfg.title;
+  const inp = document.getElementById('pwInput');
+  inp.placeholder = cfg.placeholder;
+  inp.type = cfg.inputType;
+  document.getElementById('pwToggle').style.display = cfg.showToggle?'':'none';
+  document.getElementById('samplesRow').innerHTML =
+    `<span class="samples-label">Try:</span>` +
+    cfg.samples.map(s=>`<button class="sample-chip" onclick="setSample('${esc(s)}')">${esc(s)}</button>`).join('');
+  resetSimulation();
+}
+
+function setSample(s){
+  document.getElementById('pwInput').value = s;
+  if(currentMode==='password') document.getElementById('pwInput').type='text';
+}
+
+let simState = { password:'', step:0, dfas:[], history:[], running:false, timer:null, viewMode:'graph' };
+
+function getActiveDFAs(){
+  if(currentMode==='password') return allRules.filter(r=>r.active).map(r=>r.buildDFA());
+  if(currentMode==='email') return buildEmailDFAs();
+  return [];
+}
+
+function refreshDefaultDFAs(){
+  if(!simState.running && !simState.password){
+    simState.dfas = getActiveDFAs();
+    if(simState.dfas.length) renderDFAGrid();
+    else document.getElementById('dfaGrid').innerHTML='<div class="no-dfa-msg">Select at least one rule</div>';
+  }
+}
+
+// FIX: Single, authoritative pwToggle listener — wired here, not duplicated in load handler
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('pwToggle').addEventListener('click', function() {
+    const inp = document.getElementById('pwInput');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+  renderRuleList();
+  updateCustomTypeUI();
+  refreshDefaultDFAs();
+});
+
+function startSimulation(){
+  const pw = document.getElementById('pwInput').value;
+  if(!pw){ alert('Please enter a value.'); return; }
+  const dfas = getActiveDFAs();
+  if(!dfas.length){ alert('No DFAs available.'); return; }
+  clearInterval(simState.timer);
+  dfas.forEach(d=>{ d.currentState=d.initial; });
+  simState = { password:pw, step:0, dfas, history:[], running:true, timer:null, viewMode:simState.viewMode };
+  simState.history.push({step:0, ch:'—', states:dfas.map(d=>d.currentState)});
+  renderDFAGrid(); renderSimTableHeader(); renderSimTableBody(); renderCharProgress();
+  document.getElementById('resultPanel').style.display='none';
+  document.getElementById('stepBtn').disabled=false;
+  document.getElementById('stepIndicator').textContent=`Step 0 / ${pw.length}`;
+  const speed=parseInt(document.getElementById('speedSlider').value);
+  simState.timer=setInterval(()=>{
+    if(simState.step<simState.password.length) doStep();
+    else { clearInterval(simState.timer); finishSimulation(); }
+  }, Math.round(1600/speed));
+}
+
+function doStep(){
+  if(simState.step>=simState.password.length) return;
+  const ch=simState.password[simState.step];
+  simState.dfas.forEach(dfa=>{ dfa.currentState=dfa.transition(dfa.currentState,ch); });
+  simState.step++;
+  simState.history.push({step:simState.step, ch, states:simState.dfas.map(d=>d.currentState)});
+  renderAllDFAs(); renderSimTableBody(); renderCharProgress(simState.step-1);
+  document.getElementById('stepIndicator').textContent=`Step ${simState.step} / ${simState.password.length}`;
+  if(simState.step>=simState.password.length){ clearInterval(simState.timer); finishSimulation(); }
+}
+
+function stepForward(){ clearInterval(simState.timer); if(simState.step>=simState.password.length){finishSimulation();return;} doStep(); }
+
+function finishSimulation(){
+  simState.running=false;
+  renderREPanel();
+  document.getElementById('stepBtn').disabled=true;
+  renderCharProgress(simState.password.length);
+  showResult();
+}
+
+function resetSimulation(){
+  clearInterval(simState.timer);
+  const vm=simState.viewMode;
+  // FIX: ensure running is always false and password is always '' on reset
+  simState={password:'',step:0,dfas:[],history:[],running:false,timer:null,viewMode:vm};
+  document.getElementById('resultPanel').style.display='none';
+  document.getElementById('dfaGrid').innerHTML='';
+  document.getElementById('rePanel').style.display='none';
+  document.getElementById('simTableHead').innerHTML='';
+  document.getElementById('simTableBody').innerHTML='';
+  document.getElementById('charProgress').innerHTML='';
+  document.getElementById('stepBtn').disabled=true;
+  document.getElementById('stepIndicator').textContent='Step 0 / 0';
+  refreshDefaultDFAs();
+}
+
+function setView(mode){
+  simState.viewMode=mode;
+  document.getElementById('viewGraph').classList.toggle('active',mode==='graph');
+  document.getElementById('viewTable').classList.toggle('active',mode==='table');
+  renderAllDFAs();
+}
+
+function renderCharProgress(currentIdx=-1){
+  const pw=simState.password;
+  if(!pw){document.getElementById('charProgress').innerHTML='';return;}
+  document.getElementById('charProgress').innerHTML=pw.split('').map((c,i)=>{
+    let cls='char-pill';
+    if(i<currentIdx) cls+=' done';
+    if(i===currentIdx) cls+=' current';
+    return`<span class="${cls}">${esc(c)}</span>`;
+  }).join('');
+}
+
+function renderSimTableHeader(){
+  document.getElementById('simTableHead').innerHTML=`<tr><th>Step</th><th>Char</th>${simState.dfas.map(d=>`<th>${d.label}</th>`).join('')}</tr>`;
+}
+function renderSimTableBody(){
+  document.getElementById('simTableBody').innerHTML=simState.history.map((entry,ri)=>{
+    const isCur=(ri===simState.history.length-1);
+    const chD=entry.ch==='—'?`<em style="color:var(--muted)">—</em>`:charHtml(entry.ch);
+    const cells=entry.states.map((st,di)=>{
+      const dfa=simState.dfas[di];
+      const isAcc=dfa.accepting.includes(st);
+      const cls=isCur?'active':(isAcc?'accept':'plain');
+      return`<td><span class="state-cell ${cls}">${st}${isAcc?' ✓':''}</span></td>`;
+    }).join('');
+    return`<tr class="${isCur?'step-active':''}"><td style="color:var(--muted)">${entry.step}</td><td>${chD}</td>${cells}</tr>`;
+  }).join('');
+  const w=document.querySelector('.sim-table-wrap');
+  if(w) w.scrollTop=w.scrollHeight;
+}
+function charHtml(ch){
+  let cls='char-cell';
+  if(ch>='A'&&ch<='Z') cls+=' upper';
+  else if(ch>='0'&&ch<='9') cls+=' digit';
+  else if(SPECIAL_CHARS.includes(ch)) cls+=' special';
+  return`<span class="${cls}">${esc(ch)}</span>`;
+}
+
+function showResult(){
+  const panel=document.getElementById('resultPanel');
+  let allPass=true;
+  const reasons=simState.dfas.map(dfa=>{
+    const ok=dfa.accepting.includes(dfa.currentState);
+    if(!ok) allPass=false;
+    let msg='';
+    if(currentMode==='password'){
+      if(dfa.id==='len') msg=`Minimum length (${dfa.minLen}) ${ok?'satisfied':'not satisfied'}`;
+      else if(dfa.id==='upper') msg=ok?'Uppercase letter found':'No uppercase letter found';
+      else if(dfa.id==='digit') msg=ok?'Digit found':'No digit found';
+      else if(dfa.id==='special') msg=ok?'Special character found':'No special character found';
+      else msg=`${dfa.label}: ${ok?'passed':'failed'}`;
+    } else {
+      if(dfa.id==='email_struct') msg=ok?'Email structure valid — local@domain.tld found':'Invalid structure — need local@domain.tld with ≥2-char TLD';
+      else if(dfa.id==='email_at') msg=ok?'Exactly one @ symbol found':'Missing or multiple @ symbols';
+      else if(dfa.id==='email_dots') msg=ok?'No consecutive or leading dots':'Consecutive dots (..) or leading dot detected';
+    }
+    return {msg, pass:ok};
+  });
+  panel.className='result-panel '+(allPass?'valid':'invalid');
+  panel.style.display='block';
+  const label={password:'PASSWORD',email:'EMAIL ADDRESS'}[currentMode];
+  document.getElementById('resultIcon').textContent=allPass?'🔐':'🚫';
+  document.getElementById('resultTitle').textContent=allPass?`VALID ${label}`:`INVALID ${label}`;
+  document.getElementById('resultReasons').innerHTML=reasons.map(r=>`<li class="${r.pass?'pass':'fail'}">${r.msg}</li>`).join('');
+}
+
+// ── DFA grid & card layout ────────────────────────────────────
+// FIX: getDFAGridClass now correctly handles all password DFA counts
+function getDFAGridClass() {
+  if(currentMode === 'email') return 'cols-email';
+  const n = simState.dfas.length;
+  if(n <= 1) return 'cols-1';
+  if(n === 2) return 'cols-2';
+  if(n === 3) return 'cols-3';
+  return 'cols-2';
+}
+
+// ── Per-DFA sizing config ─────────────────────────────────────
+function getSizingConfig(dfa) {
+  const n = dfa.states.length;
+
+  if(currentMode === 'password') {
+    if(dfa.id === 'len') {
+      if(n <= 5)  return { nodeR:30, nodesep:60, ranksep:100, marginx:55, marginy:55, minH:180, maxH:220 };
+      if(n <= 9)  return { nodeR:26, nodesep:55, ranksep:88,  marginx:52, marginy:52, minH:180, maxH:220 };
+      if(n <= 13) return { nodeR:22, nodesep:48, ranksep:78,  marginx:46, marginy:48, minH:185, maxH:225 };
+                  return { nodeR:18, nodesep:40, ranksep:66,  marginx:40, marginy:44, minH:190, maxH:230 };
+    }
+    return { nodeR:28, nodesep:58, ranksep:92, marginx:52, marginy:52, minH:190, maxH:230 };
+  }
+
+  if(currentMode === 'email') {
+    if(dfa.id === 'email_struct') {
+      return { nodeR:24, nodesep:70, ranksep:105, marginx:52, marginy:60, minH:320, maxH:440 };
+    }
+    if(dfa.id === 'email_dots') {
+      return { nodeR:26, nodesep:65, ranksep:95,  marginx:52, marginy:60, minH:280, maxH:360 };
+    }
+    return { nodeR:26, nodesep:60, ranksep:92,  marginx:52, marginy:55, minH:200, maxH:260 };
+  }
+
+  return { nodeR:26, nodesep:55, ranksep:90, marginx:50, marginy:50, minH:180, maxH:260 };
+}
+
+function renderDFAGrid(){
+  const dfas = simState.dfas;
+  renderREPanel();
+  const grid = document.getElementById('dfaGrid');
+  grid.className = 'dfa-grid ' + getDFAGridClass();
+
+  grid.innerHTML = dfas.map((dfa) => {
+    // FIX: unified class name 'dfa-card-full' for both modes
+    let extraClass = '';
+    if(currentMode === 'password' && dfa.id === 'len') extraClass = 'dfa-card-full';
+    if(currentMode === 'email' && dfa.id === 'email_struct') extraClass = 'dfa-card-full';
+
+    return `
+    <div class="card ${extraClass}" style="margin-bottom:0" id="dfa-card-${dfa.id}">
+      <div class="dfa-card-header">
+        <span class="dfa-name">${dfa.name}</span>
+        <span class="dfa-status pending" id="dfa-status-${dfa.id}">Pending</span>
+      </div>
+      <div class="dfa-svg-wrap" id="dfa-wrap-${dfa.id}" style="display:flex;align-items:center;justify-content:center">
+        <span style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace">Loading graph…</span>
+      </div>
+    </div>`;
+  }).join('');
+  renderAllDFAs();
+}
+
+function renderAllDFAs(){
+  simState.dfas.forEach(dfa=>{
+    const acc=dfa.accepting.includes(dfa.currentState);
+    const started=simState.step>0||simState.history.length>1;
+    const st=document.getElementById(`dfa-status-${dfa.id}`);
+    if(st){
+      if(!started){st.className='dfa-status pending';st.textContent='Pending';}
+      else if(acc){st.className='dfa-status accept';st.textContent='Accepting';}
+      else{st.className='dfa-status reject';st.textContent='Rejecting';}
+    }
+    if(simState.viewMode==='graph') renderDFAGraph(dfa);
+    else renderDFATransTable(dfa);
+  });
+}
+
+// ── Dagre loader ──────────────────────────────────────────────
+let _dagrePromise = null;
+function loadDagre() {
+  if(_dagrePromise) return _dagrePromise;
+  _dagrePromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js';
+    s.onload = () => resolve(window.dagre);
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return _dagrePromise;
+}
+
+// ── Core graph renderer ─────────────────────────────────────
+async function renderDFAGraph(dfa) {
+  const wrap = document.getElementById(`dfa-wrap-${dfa.id}`);
+  if(!wrap) return;
+
+  let dagre;
+  try { dagre = await loadDagre(); }
+  catch(e) { wrap.innerHTML = '<p style="color:var(--muted);padding:16px;font-size:12px">Graph library failed to load.</p>'; return; }
+
+  const cfg = getSizingConfig(dfa);
+  const R   = cfg.nodeR;
+  const NODE_W = R * 2;
+  const NODE_H = R * 2;
+  const color   = dfa.color;
+  const started = simState.step > 0 || simState.history.length > 1;
+  const uid = `dg${dfa.id.replace(/[^a-z0-9]/gi,'_')}`;
+
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({
+    rankdir: 'LR',
+    nodesep: cfg.nodesep,
+    ranksep: cfg.ranksep,
+    marginx:  cfg.marginx,
+    marginy:  cfg.marginy,
+    edgesep: 18,
+    acyclicer: 'greedy',
+    ranker: 'network-simplex'
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+
+  dfa.states.forEach(s => g.setNode(s, { width: NODE_W, height: NODE_H, label: s }));
+
+  const edgeMap = new Map();
+  dfa.transitions.forEach(tr => {
+    const key = `${tr.from}||${tr.to}`;
+    if(!edgeMap.has(key)) edgeMap.set(key, { from: tr.from, to: tr.to, labels: [] });
+    edgeMap.get(key).labels.push(tr.label);
+  });
+  let edgeIdx = 0;
+  edgeMap.forEach(e => {
+    g.setEdge(e.from, e.to, { label: e.labels.join(' / '), weight: 1 }, `e${edgeIdx++}`);
+  });
+
+  dagre.layout(g);
+
+  const gi = g.graph();
+  const rawW = gi.width  || 300;
+  const rawH = gi.height || 150;
+  const svgH = Math.min(Math.max(rawH, cfg.minH), cfg.maxH);
+
+  wrap.style.height = svgH + 'px';
+  wrap.style.minHeight = 'unset';
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svgEl = document.createElementNS(svgNS, 'svg');
+  svgEl.setAttribute('width', '100%');
+  svgEl.setAttribute('height', svgH);
+  svgEl.setAttribute('viewBox', `0 0 ${rawW} ${rawH}`);
+  svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svgEl.setAttribute('xmlns', svgNS);
+  svgEl.style.display = 'block';
+
+  const defs = document.createElementNS(svgNS, 'defs');
+  defs.innerHTML = `
+    <marker id="arr-${uid}" viewBox="0 0 10 10" refX="9" refY="5"
+      markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="${color}"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="glow-${uid}" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>`;
+  svgEl.appendChild(defs);
+
+  g.edges().forEach(edgeObj => {
+    const e   = g.edge(edgeObj);
+    const pts = e.points || [];
+    if(pts.length < 2) return;
+
+    const isSelf  = edgeObj.v === edgeObj.w;
+    const label   = e.label || '';
+
+    if(isSelf) {
+      const np    = g.node(edgeObj.v);
+      const cx    = np.x, cy = np.y;
+      const loopR = Math.max(16, R * 0.65);
+      const lx    = cx;
+      const ly    = cy - R - loopR * 2 - 4;
+
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', `M${cx-10},${cy-R} A${loopR},${loopR} 0 1,1 ${cx+10},${cy-R}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('opacity', '0.55');
+      path.setAttribute('marker-end', `url(#arr-${uid})`);
+      svgEl.appendChild(path);
+
+      const fontSize = Math.max(8, Math.min(10, R * 0.38));
+      const lw = Math.max(label.length * (fontSize * 0.62) + 10, 28), lh = fontSize + 6;
+      const lbg = document.createElementNS(svgNS, 'rect');
+      lbg.setAttribute('x', lx - lw/2); lbg.setAttribute('y', ly - lh/2 - 2);
+      lbg.setAttribute('width', lw); lbg.setAttribute('height', lh);
+      lbg.setAttribute('rx', '4'); lbg.setAttribute('fill', '#0e0f18'); lbg.setAttribute('opacity', '0.88');
+      svgEl.appendChild(lbg);
+
+      const txt = document.createElementNS(svgNS, 'text');
+      txt.setAttribute('x', lx); txt.setAttribute('y', ly);
+      txt.setAttribute('text-anchor', 'middle'); txt.setAttribute('dominant-baseline', 'central');
+      txt.setAttribute('fill', color); txt.setAttribute('font-size', fontSize);
+      txt.setAttribute('font-family', "'JetBrains Mono', monospace"); txt.setAttribute('opacity', '0.9');
+      txt.textContent = label;
+      svgEl.appendChild(txt);
+
+    } else {
+      const d = pts.map((p, i) => `${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', d); path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', color); path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('opacity', '0.5'); path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('marker-end', `url(#arr-${uid})`);
+      svgEl.appendChild(path);
+
+      const lx = e.x != null ? e.x : pts[Math.floor(pts.length/2)].x;
+      const ly = e.y != null ? e.y : pts[Math.floor(pts.length/2)].y;
+      const fontSize = Math.max(8, Math.min(10, R * 0.38));
+      const lw = Math.max(label.length * (fontSize * 0.62) + 12, 26), lh = fontSize + 6;
+
+      const lbg = document.createElementNS(svgNS, 'rect');
+      lbg.setAttribute('x', lx - lw/2); lbg.setAttribute('y', ly - lh/2);
+      lbg.setAttribute('width', lw); lbg.setAttribute('height', lh);
+      lbg.setAttribute('rx', '4'); lbg.setAttribute('fill', '#0e0f18'); lbg.setAttribute('opacity', '0.88');
+      svgEl.appendChild(lbg);
+
+      const txt = document.createElementNS(svgNS, 'text');
+      txt.setAttribute('x', lx); txt.setAttribute('y', ly);
+      txt.setAttribute('text-anchor', 'middle'); txt.setAttribute('dominant-baseline', 'central');
+      txt.setAttribute('fill', color); txt.setAttribute('font-size', fontSize);
+      txt.setAttribute('font-family', "'JetBrains Mono', monospace"); txt.setAttribute('opacity', '0.9');
+      txt.textContent = label;
+      svgEl.appendChild(txt);
+    }
+  });
+
+  const initNode = g.node(dfa.initial);
+  if(initNode) {
+    const ix = initNode.x - R, iy = initNode.y;
+    const arrowLen = Math.min(30, cfg.marginx - 8);
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', ix - arrowLen); line.setAttribute('y1', iy);
+    line.setAttribute('x2', ix - 3);        line.setAttribute('y2', iy);
+    line.setAttribute('stroke', color); line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('opacity', '0.5'); line.setAttribute('marker-end', `url(#arr-${uid})`);
+    svgEl.appendChild(line);
+  }
+
+  g.nodes().forEach(sid => {
+    const np      = g.node(sid);
+    const isActive = dfa.currentState === sid;
+    const isAcc   = dfa.accepting.includes(sid);
+
+    let fillColor   = '#12131e';
+    let strokeColor = '#2e3050';
+    let textColor   = '#555878';
+    let strokeW     = 1.8;
+
+    if(isActive && started) { fillColor = color+'28'; strokeColor = color; textColor = color; strokeW = 2.2; }
+    if(isAcc && !isActive)  { strokeColor = '#22d3a4'; textColor = '#22d3a4'; }
+    if(isAcc && isActive && started) { fillColor = color+'3a'; strokeColor = color; textColor = '#ffffff'; }
+
+    if(isActive && started) {
+      const glow = document.createElementNS(svgNS, 'circle');
+      glow.setAttribute('cx', np.x); glow.setAttribute('cy', np.y);
+      glow.setAttribute('r', R + 8);
+      glow.setAttribute('fill', color+'12'); glow.setAttribute('stroke', color+'30');
+      glow.setAttribute('stroke-width', '1'); glow.setAttribute('filter', `url(#glow-${uid})`);
+      svgEl.appendChild(glow);
+    }
+
+    if(isAcc) {
+      const outer = document.createElementNS(svgNS, 'circle');
+      outer.setAttribute('cx', np.x); outer.setAttribute('cy', np.y);
+      outer.setAttribute('r', R + 5);
+      outer.setAttribute('fill', 'none');
+      outer.setAttribute('stroke', isActive && started ? color : '#22d3a4');
+      outer.setAttribute('stroke-width', '1.4'); outer.setAttribute('opacity', '0.6');
+      svgEl.appendChild(outer);
+    }
+
+    const circle = document.createElementNS(svgNS, 'circle');
+    circle.setAttribute('cx', np.x); circle.setAttribute('cy', np.y);
+    circle.setAttribute('r', R); circle.setAttribute('fill', fillColor);
+    circle.setAttribute('stroke', strokeColor); circle.setAttribute('stroke-width', strokeW);
+    svgEl.appendChild(circle);
+
+    const labelFontSize = sid.length > 4 ? Math.max(7, R * 0.32) : sid.length > 2 ? Math.max(8, R * 0.38) : Math.max(9, R * 0.42);
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('x', np.x); label.setAttribute('y', np.y);
+    label.setAttribute('text-anchor', 'middle'); label.setAttribute('dominant-baseline', 'central');
+    label.setAttribute('fill', textColor); label.setAttribute('font-size', labelFontSize);
+    label.setAttribute('font-family', "'JetBrains Mono', monospace"); label.setAttribute('font-weight', '600');
+    label.textContent = sid;
+    svgEl.appendChild(label);
+  });
+
+  wrap.innerHTML = '';
+  wrap.appendChild(svgEl);
+}
+
+function renderDFATransTable(dfa){
+  const wrap=document.getElementById(`dfa-wrap-${dfa.id}`);
+  if(!wrap) return;
+  wrap.style.height = '';
+  const labels=[...new Set(dfa.transitions.map(t=>t.label))];
+  let html=`<div class="trans-table-wrap" style="padding:10px"><table class="trans-table"><thead><tr><th>State</th>${labels.map(l=>`<th>${esc(l)}</th>`).join('')}<th>Type</th></tr></thead><tbody>`;
+  dfa.states.forEach(s=>{
+    const started=simState.step>0||simState.history.length>1;
+    const isActive=dfa.currentState===s&&started;
+    const isAcc=dfa.accepting.includes(s), isInit=s===dfa.initial;
+    html+=`<tr class="${isActive?'current-row':''}">`;
+    html+=`<td><span class="state-cell ${isActive?'active':isAcc?'accept':'plain'}">${isInit?'→':''}${s}${isAcc?'*':''}</span></td>`;
+    labels.forEach(lbl=>{
+      const tr=dfa.transitions.find(t=>t.from===s&&t.label===lbl);
+      html+=`<td><span class="state-cell ${tr&&dfa.accepting.includes(tr.to)?'accept':'plain'}">${tr?tr.to:'—'}</span></td>`;
+    });
+    html+=`<td style="font-size:10px;color:var(--muted)">${isInit&&isAcc?'Init & Accept':isInit?'Initial':isAcc?'Accepting':'—'}</td></tr>`;
+  });
+  wrap.innerHTML=html+'</tbody></table></div>';
+}
+
+function getDFARegex(dfa){
+  const map={
+    len:{ expr:`Σ{${dfa.minLen},}`, desc:`At least ${dfa.minLen} characters of any type` },
+    upper:{ expr:'Σ* [A-Z] Σ*', desc:'Must contain at least one uppercase letter' },
+    digit:{ expr:'Σ* [0-9] Σ*', desc:'Must contain at least one digit' },
+    special:{ expr:'Σ* [!@#$%…] Σ*', desc:'Must contain at least one special character' },
+    email_struct:{ expr:'(local char)+ @ (domain char)+ . (alpha)(alpha)+ (. (alpha)+)*', desc:'s0 →[local char]→ sL →[@]→ sAT →[domain char]→ sD →[.]→ sDot →[alpha]→ sT1 →[alpha]→ sT2* — sT2 is the only accepting state' },
+    email_at:{ expr:'(non-@)* @ (non-@)*', desc:'q0 →[non-@]→ q0 →[@]→ q1* — a second @ sends q1 →[@]→ dead; only q1 accepts' },
+    email_dots:{ expr:'(non-dot)+ (. (non-dot)+)*', desc:'q0 →[non-dot]→ qC* →[.]→ qD →[non-dot]→ qC*; a dot in q0 or two consecutive dots sends to dead; only qC accepts' }
+  };
+  if(map[dfa.id]) return map[dfa.id];
+  const charClassRE = ct => ({'digit':'[0-9]','upper':'[A-Z]','lower':'[a-z]','special':'[!@#$…]'}[ct] || 'Σ');
+  const charDesc = ct => ({'digit':'digit (0–9)','upper':'uppercase (A–Z)','lower':'lowercase (a–z)','special':'special char'}[ct] || ct);
+  if(dfa.minCount !== undefined && dfa.ct) {
+    const cls = charClassRE(dfa.ct);
+    return { expr: `Σ* (${cls} Σ*){${dfa.minCount},}`, desc: `Must contain at least ${dfa.minCount} ${charDesc(dfa.ct)} character${dfa.minCount>1?'s':''}` };
+  }
+  if(dfa.maxLen !== undefined) return { expr: `Σ{0,${dfa.maxLen}}`, desc: `Total length must be at most ${dfa.maxLen} characters` };
+  if(dfa.ct && dfa.states.length === 3 && dfa.label && dfa.label.toLowerCase().includes('start')) {
+    const cls = charClassRE(dfa.ct);
+    return { expr: `${cls} Σ*`, desc: `Must start with a ${charDesc(dfa.ct)} character` };
+  }
+  if(dfa.ct && dfa.states.length === 2) {
+    const cls = charClassRE(dfa.ct);
+    return { expr: `Σ* ${cls}`, desc: `Must end with a ${charDesc(dfa.ct)} character` };
+  }
+  return { expr: dfa.label || 'Σ*', desc: `Custom rule: ${dfa.label || dfa.id}` };
+}
+
+function buildCombinedREDisplay(dfas){ return dfas.map(d=>getDFARegex(d).expr).join('   ∩   '); }
+
+function renderREPanel(){
+  const dfas=simState.dfas;
+  if(!dfas.length){ document.getElementById('rePanel').style.display='none'; return; }
+  document.getElementById('rePanel').style.display='block';
+  document.getElementById('reIndividual').innerHTML=dfas.map(dfa=>{
+    const r=getDFARegex(dfa);
+    const ok=dfa.accepting.includes(dfa.currentState);
+    const started=simState.step>0||simState.history.length>1;
+    const dot=started?`<span style="color:${ok?'var(--green)':'var(--red)'};margin-left:6px;font-size:11px">${ok?'✓ accepts':'✗ rejects'}</span>`:'';
+    return`<div class="re-row">
+      <span class="re-dfa-label">${dfa.name}</span>
+      <div style="flex:1"><div class="re-expr">${esc(r.expr)}${dot}</div><div class="re-desc">${esc(r.desc)}</div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('reCombined').textContent=buildCombinedREDisplay(dfas);
+  const pw=simState.password;
+  const matchDiv=document.getElementById('reMatchResult');
+  if(pw&&(simState.step>0||simState.history.length>1)){
+    const allOk=simState.dfas.every(d=>d.accepting.includes(d.currentState));
+    matchDiv.style.display='block';
+    matchDiv.innerHTML=allOk
+      ?`<div class="re-match-ok">✓ "${esc(pw)}" satisfies all DFA constraints</div>`
+      :`<div class="re-match-fail">✗ "${esc(pw)}" fails one or more DFA constraints</div>`;
+  } else { matchDiv.style.display='none'; }
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
